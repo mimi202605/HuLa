@@ -1,11 +1,10 @@
 import { listen } from '@tauri-apps/api/event'
+import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { error, info } from '@tauri-apps/plugin-log'
 import { initConfig } from '@/utils/ImRequestUtils'
 import { CallTypeEnum, RTCCallStatus } from '@/enums'
-import rustWebSocketClient from '@/services/webSocketRust'
 import { useUserStore } from '@/stores/user'
-import { WsRequestMsgType, WsResponseMessageType } from '../services/wsType'
 import { isMobile } from '../utils/PlatformConstants'
 import { useMitt } from './useMitt'
 import { useTauriListener } from './useTauriListener'
@@ -15,6 +14,49 @@ interface RtcMsgVO {
   callType: CallTypeEnum
   callerId: string
   [key: string]: any
+}
+
+interface P2pReceivedMessage {
+  type: string
+  data?: { message: any }
+  message?: any
+}
+
+const sendP2pSignal = async (targetPeerId: string, signalType: string, signalData: any) => {
+  try {
+    await invoke('p2p_send_message', {
+      params: {
+        data: { type: signalType, data: signalData },
+        targetPeerId
+      }
+    })
+  } catch (e) {
+    error(`P2P 发送信令失败 (${signalType}): ${String(e)}`)
+    throw e
+  }
+}
+
+const sendP2pGroupSignal = async (roomId: string, signalType: string, signalData: any) => {
+  try {
+    await invoke('p2p_publish_message', {
+      topic: `hula-group-${roomId}`,
+      data: { type: signalType, data: signalData }
+    })
+  } catch (e) {
+    error(`P2P 群组信令发送失败 (${signalType}): ${String(e)}`)
+    throw e
+  }
+}
+
+const extractP2pMessagePayload = (event: any): { type: string; data: any } | null => {
+  const payload: P2pReceivedMessage = event.payload
+  if (payload.type === 'receiveMessage' && payload.data?.message) {
+    return payload.data.message
+  }
+  if (payload.type === 'messageReceived' && payload.message) {
+    return payload.message
+  }
+  return null
 }
 
 // 信令类型枚举
@@ -202,13 +244,10 @@ export const useWebRtc = (roomId: string, remoteUserId: string, callType: CallTy
    */
   const sendCall = async () => {
     try {
-      await rustWebSocketClient.sendMessage({
-        type: WsRequestMsgType.VIDEO_CALL_REQUEST,
-        data: {
-          roomId: roomId,
-          targetUid: remoteUserId,
-          isVideo: callType === CallTypeEnum.VIDEO
-        }
+      await sendP2pSignal(remoteUserId, 'VIDEO_CALL_REQUEST', {
+        roomId: roomId,
+        targetUid: remoteUserId,
+        isVideo: callType === CallTypeEnum.VIDEO
       })
     } catch (error) {
       console.error('发送通话请求失败:', error)
@@ -266,14 +305,11 @@ export const useWebRtc = (roomId: string, remoteUserId: string, callType: CallTy
   // -1 = 超时 0 = 拒绝 1 = 接通 2 = 挂断
   const sendRtcCall2VideoCallResponse = async (status: number) => {
     try {
-      info(`发送 ws 请求，通知双方通话状态 ${status}`)
-      await rustWebSocketClient.sendMessage({
-        type: WsRequestMsgType.VIDEO_CALL_RESPONSE,
-        data: {
-          callerUid: remoteUserId,
-          roomId: roomId,
-          accepted: status
-        }
+      info(`发送 P2P 请求，通知双方通话状态 ${status}`)
+      await sendP2pSignal(remoteUserId, 'VIDEO_CALL_RESPONSE', {
+        callerUid: remoteUserId,
+        roomId: roomId,
+        accepted: status
       })
     } catch (error) {
       console.error('发送通话响应失败:', error)
@@ -558,11 +594,8 @@ export const useWebRtc = (roomId: string, remoteUserId: string, callType: CallTy
         video: callType === CallTypeEnum.VIDEO
       }
 
-      info('ws发送 offer')
-      await rustWebSocketClient.sendMessage({
-        type: WsRequestMsgType.WEBRTC_SIGNAL,
-        data: signalData
-      })
+      info('P2P发送 offer')
+      await sendP2pSignal(remoteUserId, 'WEBRTC_SIGNAL', signalData)
     } catch (error) {
       console.error('Failed to send SDP offer:', error)
     }
@@ -626,10 +659,7 @@ export const useWebRtc = (roomId: string, remoteUserId: string, callType: CallTy
         mediaType: callType === CallTypeEnum.VIDEO ? 'VideoSignal' : 'AudioSignal'
       }
 
-      await rustWebSocketClient.sendMessage({
-        type: WsRequestMsgType.WEBRTC_SIGNAL,
-        data: signalData
-      })
+      await sendP2pSignal(remoteUserId, 'WEBRTC_SIGNAL', signalData)
     } catch (error) {
       console.error('Failed to send ICE candidate:', error)
     }
@@ -698,12 +728,9 @@ export const useWebRtc = (roomId: string, remoteUserId: string, callType: CallTy
       }
 
       console.log('发送SDP answer', signalData)
-      await rustWebSocketClient.sendMessage({
-        type: WsRequestMsgType.WEBRTC_SIGNAL,
-        data: signalData
-      })
+      await sendP2pSignal(remoteUserId, 'WEBRTC_SIGNAL', signalData)
 
-      console.log('SDP answer sent via WebSocket:', answer)
+      console.log('SDP answer sent via P2P:', answer)
     } catch (error) {
       console.error('Failed to send SDP answer:', error)
     }
@@ -1070,62 +1097,47 @@ export const useWebRtc = (roomId: string, remoteUserId: string, callType: CallTy
     }
   }
 
-  // 监听 WebRTC 信令消息（注册并保存卸载函数）
-  // useMitt.on(WsResponseMessageType.WEBRTC_SIGNAL, handleSignalMessage)
+  // 监听 P2P 信令消息
   void (async () => {
     await addListener(
-      listen('ws-webrtc-signal', (event: any) => {
-        info(`收到信令消息: ${JSON.stringify(event.payload)}`)
-        handleSignalMessage(event.payload)
-      }),
-      `${roomId}-ws-webrtc-signal`
-    )
-    await addListener(
-      listen('ws-call-accepted', (event: any) => {
-        info(`通话被接受: ${JSON.stringify(event.payload)}`)
-        // // 接受方，发送是否接受
-        // info(`收到 CallAccepted'消息 ${isReceiver}`)
-        if (!isReceiver) {
-          sendOffer(offer.value!)
-          // 对方接通后，主叫方窗口前置并聚焦
-          void focusCurrentWindow()
+      listen('p2p-receive-message', (event: any) => {
+        const msg = extractP2pMessagePayload(event)
+        if (!msg) return
+
+        switch (msg.type) {
+          case 'WEBRTC_SIGNAL':
+            info(`收到信令消息: ${JSON.stringify(msg.data)}`)
+            handleSignalMessage(msg.data)
+            break
+          case 'CallAccepted':
+            info(`通话被接受: ${JSON.stringify(msg.data)}`)
+            if (!isReceiver) {
+              sendOffer(offer.value!)
+              void focusCurrentWindow()
+            }
+            break
+          case 'RoomClosed':
+            info(`房间已关闭: ${JSON.stringify(msg.data)}`)
+            endCall()
+            break
+          case 'Dropped':
+            endCall()
+            break
+          case 'CallRejected':
+            info(`通话被拒绝: ${JSON.stringify(msg.data)}`)
+            endCall()
+            break
+          case 'Cancel':
+            info(`已取消通话: ${JSON.stringify(msg.data)}`)
+            endCall()
+            break
+          case 'Timeout':
+            info(`通话超时: ${JSON.stringify(msg.data)}`)
+            endCall()
+            break
         }
       }),
-      `${roomId}-ws-call-accepted`
-    )
-    await addListener(
-      listen('ws-room-closed', (event: any) => {
-        info(`房间已关闭: ${JSON.stringify(event.payload)}`)
-        endCall()
-      }),
-      `${roomId}-ws-room-closed`
-    )
-    await addListener(
-      listen('ws-dropped', (_: any) => {
-        endCall()
-      }),
-      `${roomId}-ws-dropped`
-    )
-    await addListener(
-      listen('ws-call-rejected', (event: any) => {
-        info(`通话被拒绝: ${JSON.stringify(event.payload)}`)
-        endCall()
-      }),
-      `${roomId}-ws-call-rejected`
-    )
-    await addListener(
-      listen('ws-cancel', (event: any) => {
-        info(`已取消通话: ${JSON.stringify(event.payload)}`)
-        endCall()
-      }),
-      `${roomId}-ws-cancel`
-    )
-    await addListener(
-      listen('ws-timeout', (event: any) => {
-        info(`已取消通话: ${JSON.stringify(event.payload)}`)
-        endCall()
-      }),
-      `${roomId}-ws-timeout`
+      `${roomId}-p2p-receive-message`
     )
   })()
 
@@ -1138,8 +1150,7 @@ export const useWebRtc = (roomId: string, remoteUserId: string, callType: CallTy
   })
 
   onUnmounted(() => {
-    // 移除 WebRTC 信令消息监听器
-    useMitt.off(WsResponseMessageType.WEBRTC_SIGNAL, handleSignalMessage)
+    clear()
   })
 
   return {

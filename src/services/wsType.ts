@@ -245,6 +245,23 @@ export function getCallResponseStatus(code: number): CallResponseStatus | undefi
  * @param code 状态码
  * @returns 对应的状态描述文本
  */
+export type P2pConnectionState = 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED' | 'RECONNECTING' | 'ERROR'
+
+export interface P2pDiscoveredPeer {
+  peerId: string
+  addresses: string[]
+  discoveredAt: number
+  nickname?: string
+  avatarHash?: string
+}
+
+export interface P2pLocalIdentity {
+  peerId: string
+  nickname?: string
+  avatarHash?: string
+  createdAt: number
+}
+
 export function getCallResponseStatusDesc(code: number): string {
   const status = getCallResponseStatus(code)
   return status !== undefined ? CallResponseStatusDesc[status] : '未知状态'

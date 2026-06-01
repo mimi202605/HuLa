@@ -59,7 +59,7 @@ pub mod repository;
 pub mod timeout_config;
 pub mod utils;
 mod vo;
-pub mod websocket;
+pub mod p2p;
 #[cfg(target_os = "ios")]
 mod webview_helper;
 
@@ -442,16 +442,28 @@ fn get_invoke_handlers() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
     use crate::mobiles::keyboard::set_webview_keyboard_adjustment;
     #[cfg(mobile)]
     use crate::mobiles::splash::hide_splash_screen;
-    use crate::websocket::commands::ws_disconnect;
-    use crate::websocket::commands::ws_force_reconnect;
-    use crate::websocket::commands::ws_get_app_background_state;
-    use crate::websocket::commands::ws_get_health;
-    use crate::websocket::commands::ws_get_state;
-    use crate::websocket::commands::ws_init_connection;
-    use crate::websocket::commands::ws_is_connected;
-    use crate::websocket::commands::ws_send_message;
-    use crate::websocket::commands::ws_set_app_background_state;
-    use crate::websocket::commands::ws_update_config;
+    use crate::p2p::commands::p2p_init;
+    use crate::p2p::commands::p2p_disconnect;
+    use crate::p2p::commands::p2p_send_message;
+    use crate::p2p::commands::p2p_get_state;
+    use crate::p2p::commands::p2p_get_health;
+    use crate::p2p::commands::p2p_is_connected;
+    use crate::p2p::commands::p2p_get_identity;
+    use crate::p2p::commands::p2p_set_profile;
+    use crate::p2p::commands::p2p_get_discovered_peers;
+    use crate::p2p::commands::p2p_subscribe_topic;
+    use crate::p2p::commands::p2p_unsubscribe_topic;
+    use crate::p2p::commands::p2p_publish_message;
+    use crate::p2p::commands::p2p_get_subscribed_topics;
+    use crate::p2p::commands::p2p_dht_put;
+    use crate::p2p::commands::p2p_dht_get;
+    use crate::p2p::commands::p2p_add_bootstrap;
+    use crate::p2p::commands::p2p_broadcast_status;
+    use crate::p2p::commands::p2p_broadcast_notification;
+    use crate::p2p::commands::p2p_send_friend_request;
+    use crate::p2p::commands::p2p_send_friend_approval;
+    use crate::p2p::commands::p2p_request_sync;
+    use crate::p2p::commands::p2p_request_history_summary;
 
     tauri::generate_handler![
         // 桌面端特定命令
@@ -512,17 +524,29 @@ fn get_invoke_handlers() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Se
         query_files,
         get_navigation_items,
         debug_message_stats,
-        // WebSocket 相关命令
-        ws_init_connection,
-        ws_disconnect,
-        ws_send_message,
-        ws_get_state,
-        ws_get_health,
-        ws_force_reconnect,
-        ws_update_config,
-        ws_is_connected,
-        ws_set_app_background_state,
-        ws_get_app_background_state,
+        // P2P 相关命令
+        p2p_init,
+        p2p_disconnect,
+        p2p_send_message,
+        p2p_get_state,
+        p2p_get_health,
+        p2p_is_connected,
+        p2p_get_identity,
+        p2p_set_profile,
+        p2p_get_discovered_peers,
+        p2p_subscribe_topic,
+        p2p_unsubscribe_topic,
+        p2p_publish_message,
+        p2p_get_subscribed_topics,
+        p2p_dht_put,
+        p2p_dht_get,
+        p2p_add_bootstrap,
+        p2p_broadcast_status,
+        p2p_broadcast_notification,
+        p2p_send_friend_request,
+        p2p_send_friend_approval,
+        p2p_request_sync,
+        p2p_request_history_summary,
         login_command,
         im_request_command,
         get_settings,

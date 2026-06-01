@@ -114,14 +114,31 @@ reqwest = { version = "0.12", default-features = false, features = [
 rodio = "0.22.2"
 thiserror = "2.0.18"
 
-# WebSocket 相关依赖
+# WebSocket 相关依赖 (旧 WebSocket 传输已在 Task 12 移除)
+# futures-util 仍被 upload_command.rs 使用，保留
 futures-util = "0.3.32"
 libsqlite3-sys = { version = "0.30.1", features = ["bundled"] }
-tokio-tungstenite = { version = "0.29.0", features = [
-  "rustls-tls-webpki-roots",
-] }
-url = "2.5.8"
 uuid = { version = "1.23.1", features = ["v4"] }
+
+# P2P 相关依赖
+libp2p = { version = "0.54", features = [
+  "mdns",
+  "kad",
+  "gossipsub",
+  "noise",
+  "tcp",
+  "tokio",
+  "macros",
+  "request-response",
+  "ed25519",
+  "identify",
+  "yamux",
+  "dns",
+] }
+libp2p-swarm = "0.45"
+async-trait = "0.1"
+ed25519-dalek = "2.1"
+rand = "0.10.1"
 
 # 移动端的依赖 (iOS 和 Android)
 [target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]

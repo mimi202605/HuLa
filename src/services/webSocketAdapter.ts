@@ -7,7 +7,7 @@
 
 import { info } from '@tauri-apps/plugin-log'
 
-info('🦀 使用 Rust WebSocket 实现')
-const webSocketService: any = import('./webSocketRust').then((module) => module.default)
+info('🔗 使用 P2P 客户端实现')
+import p2pClient from './p2pClient'
 
-export default webSocketService
+export default p2pClient

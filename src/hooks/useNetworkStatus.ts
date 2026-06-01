@@ -3,10 +3,17 @@
  */
 import { createSharedComposable, tryOnScopeDispose } from '@vueuse/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import rustWebSocketClient, { ConnectionState } from '@/services/webSocketRust'
+import p2pClient from '@/services/p2pClient'
+
+enum ConnectionState {
+  DISCONNECTED = 'DISCONNECTED',
+  CONNECTING = 'CONNECTING',
+  CONNECTED = 'CONNECTED',
+  RECONNECTING = 'RECONNECTING',
+  ERROR = 'ERROR'
+}
 
 const useSharedNetworkStatus = createSharedComposable(() => {
-  // 网络状态 - 基于浏览器navigator.onLine
   const browserOnline = ref(typeof navigator !== 'undefined' ? navigator.onLine : true)
   const wsState = ref<ConnectionState | null>(null)
   const wsStatus = computed<'unknown' | 'connected' | 'connecting' | 'disconnected' | 'error'>(() => {
@@ -37,7 +44,6 @@ const useSharedNetworkStatus = createSharedComposable(() => {
   const isListening = ref(false)
   let wsUnlisten: UnlistenFn | null = null
 
-  // 监听浏览器网络状态变化
   const handleOnline = () => {
     browserOnline.value = true
   }
@@ -79,28 +85,26 @@ const useSharedNetworkStatus = createSharedComposable(() => {
   const initWsListener = async () => {
     if (!isTauriContext() || wsUnlisten) return
     try {
-      wsUnlisten = await listen('websocket-event', (event) => {
-        const payload = event.payload as { type?: string; state?: string }
+      wsUnlisten = await listen('p2p-connection-state-changed', (event) => {
+        const payload = event.payload as { state?: string }
         if (!payload) return
-        if (payload.type !== 'connectionStateChanged') return
         updateWsState(payload.state)
       })
     } catch (error) {
-      console.warn('[Network] websocket-event 监听失败:', error)
+      console.warn('[Network] p2p-connection-state-changed 监听失败:', error)
     }
   }
 
   const initWsState = async () => {
     if (!isTauriContext()) return
     try {
-      const state = await rustWebSocketClient.getState()
+      const state = await p2pClient.getState()
       updateWsState(state)
     } catch (error) {
-      console.warn('[Network] WebSocket 状态获取失败:', error)
+      console.warn('[Network] P2P 状态获取失败:', error)
     }
   }
 
-  // 初始化网络状态监听
   const initNetworkListener = () => {
     if (isListening.value || typeof window === 'undefined') return
     window.addEventListener('online', handleOnline)
@@ -110,7 +114,6 @@ const useSharedNetworkStatus = createSharedComposable(() => {
     void initWsState()
   }
 
-  // 清理网络状态监听
   const cleanupNetworkListener = () => {
     if (!isListening.value || typeof window === 'undefined') return
     window.removeEventListener('online', handleOnline)
@@ -122,10 +125,8 @@ const useSharedNetworkStatus = createSharedComposable(() => {
     }
   }
 
-  // 自动初始化监听器
   initNetworkListener()
 
-  // 共享实例在最后一个订阅销毁时清理
   tryOnScopeDispose(() => {
     cleanupNetworkListener()
   })

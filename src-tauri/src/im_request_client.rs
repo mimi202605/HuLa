@@ -14,7 +14,11 @@ use crate::{
 pub struct ImRequestClient {
     client: reqwest::Client,
     base_url: String,
+    /// 服务器认证 token，用于 HTTP API 请求（如获取群信息、好友列表等）。
+    /// 在 P2P 模式下，此 token 仅用于与服务器 HTTP API 交互，不再用于 WebSocket 认证。
     pub token: Option<String>,
+    /// 服务器刷新 token，用于在 token 过期时自动刷新。
+    /// 在 P2P 模式下，此 token 仅用于与服务器 HTTP API 交互，不再用于 WebSocket 认证。
     pub refresh_token: Option<String>,
 }
 

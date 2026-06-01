@@ -38,7 +38,7 @@ import { useMobileStore } from '@/stores/mobile'
 import { useGroupStore } from '@/stores/group'
 import { useUserStore } from '@/stores/user'
 import { AvatarUtils } from '@/utils/AvatarUtils'
-import rustWebSocketClient from '@/services/webSocketRust'
+import p2pClient from '@/services/p2pClient'
 import { CallResponseStatus, WsRequestMsgType, WsResponseMessageType } from '@/services/wsType'
 
 type CallPayload = {
@@ -150,7 +150,7 @@ const handleReject = async () => {
   if (!call) return
 
   try {
-    await rustWebSocketClient.sendMessage({
+    await p2pClient.sendMessage({
       type: WsRequestMsgType.VIDEO_CALL_RESPONSE,
       data: {
         callerUid: call.callerUid,

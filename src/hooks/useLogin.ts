@@ -6,6 +6,7 @@ import { useWindow } from '@/hooks/useWindow.ts'
 import { useChatStore } from '@/stores/chat'
 import { useGlobalStore } from '@/stores/global.ts'
 import { LoginStatus, useWsLoginStore } from '@/stores/ws'
+import type { P2pLocalIdentity } from '@/services/wsType'
 import { isDesktop, isMac, isMobile } from '@/utils/PlatformConstants'
 import { clearListener } from '@/utils/ReadCountQueue'
 import { ErrorType, invokeSilently, invokeWithErrorHandler } from '@/utils/TauriInvokeHandler.ts'
@@ -16,7 +17,6 @@ import { useConfigStore } from '../stores/config'
 import { useUserStatusStore } from '../stores/userStatus'
 import { useUserStore } from '../stores/user'
 import { useLoginHistoriesStore } from '../stores/loginHistory'
-import rustWebSocketClient from '@/services/webSocketRust'
 import { useEmojiStore } from '@/stores/emoji'
 import { getAllUserState, getUserDetail } from '../utils/ImRequestUtils'
 import { useNetwork } from '@vueuse/core'
@@ -104,7 +104,93 @@ export const useLogin = () => {
     name: '',
     uid: ''
   })
-  const uiState = ref<'manual' | 'auto'>('manual')
+  const uiState = ref<'manual' | 'auto' | 'p2p_setup'>('manual')
+
+  const p2pIdentity = ref<P2pLocalIdentity | null>(null)
+
+  const checkP2pIdentity = async (): Promise<P2pLocalIdentity | null> => {
+    try {
+      const identity = (await invoke('p2p_get_identity')) as P2pLocalIdentity
+      p2pIdentity.value = identity
+      return identity
+    } catch (e) {
+      void logInfo(`[useLogin] P2P identity check failed: ${e}`)
+      return null
+    }
+  }
+
+  const p2pSetProfile = async (nickname: string, avatarHash?: string): Promise<boolean> => {
+    try {
+      const params: Record<string, string> = { nickname }
+      if (avatarHash) {
+        params.avatarHash = avatarHash
+      }
+      await invoke('p2p_set_profile', { params })
+      if (p2pIdentity.value) {
+        p2pIdentity.value.nickname = nickname
+        if (avatarHash) {
+          p2pIdentity.value.avatarHash = avatarHash
+        }
+      }
+      return true
+    } catch (e) {
+      window.$message.error(`设置资料失败: ${e}`)
+      return false
+    }
+  }
+
+  const p2pLogin = async (nickname?: string, avatarHash?: string) => {
+    loading.value = true
+    loginText.value = '正在初始化 P2P 身份...'
+    loginDisabled.value = true
+
+    try {
+      const identity = await checkP2pIdentity()
+      if (!identity) {
+        loading.value = false
+        loginDisabled.value = false
+        loginText.value = t('login.button.login.default')
+        return
+      }
+
+      if (!identity.nickname && !nickname) {
+        uiState.value = 'p2p_setup'
+        loading.value = false
+        loginDisabled.value = false
+        loginText.value = t('login.button.login.default')
+        return
+      }
+
+      if (nickname) {
+        const success = await p2pSetProfile(nickname, avatarHash)
+        if (!success) {
+          loading.value = false
+          loginDisabled.value = false
+          loginText.value = t('login.button.login.default')
+          return
+        }
+      }
+
+      await ensureAppStateReady()
+
+      const currentIdentity = p2pIdentity.value!
+      await invoke('p2p_init', {
+        params: { clientId: currentIdentity.peerId }
+      })
+
+      loginDisabled.value = true
+      loading.value = false
+      loginText.value = t('login.status.success_redirect')
+
+      await setLoginState()
+      await routerOrOpenHomeWindow()
+    } catch (e) {
+      window.$message.error(`P2P 登录失败: ${e}`)
+      loading.value = false
+      loginDisabled.value = false
+      loginText.value = t('login.button.login.default')
+    }
+  }
   /**
    * 设置登录状态(系统托盘图标，系统托盘菜单选项)
    */
@@ -126,8 +212,7 @@ export const useLogin = () => {
     globalStore.updateCurrentSessionRoomId('')
 
     const sendLogoutEvent = async () => {
-      // ws 退出连接
-      await invokeSilently('ws_disconnect')
+      await invokeSilently('p2p_disconnect')
       await invokeSilently(TauriCommand.REMOVE_TOKENS)
       await invokeSilently(TauriCommand.UPDATE_USER_LAST_OPT_TIME)
     }
@@ -255,8 +340,10 @@ export const useLogin = () => {
     chatStore.sessionList.length = 0
     groupStore.groupDetails.length = 0
 
-    // 连接 ws
-    await rustWebSocketClient.initConnect()
+    // 连接 P2P 网络
+    await invoke('p2p_init', {
+      params: { clientId: localStorage.getItem('clientId') || '' }
+    })
 
     // 立即获取新账号的会话列表（优先加载，减少空白时间）
     chatStore.getSessionList(true).catch(() => {
@@ -764,11 +851,15 @@ export const useLogin = () => {
     giteeLogin,
     githubLogin,
     gitcodeLogin,
+    p2pLogin,
+    p2pSetProfile,
+    checkP2pIdentity,
     loading,
     loginText,
     loginDisabled,
     info,
     uiState,
+    p2pIdentity,
     init
   }
 }

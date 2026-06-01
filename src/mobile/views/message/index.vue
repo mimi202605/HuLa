@@ -221,7 +221,7 @@ import { RoomTypeEnum, NotificationTypeEnum } from '@/enums'
 import { useMessage } from '@/hooks/useMessage.ts'
 import { useReplaceMsg } from '@/hooks/useReplaceMsg'
 import { IsAllUserEnum, type SessionItem } from '@/services/types.ts'
-import rustWebSocketClient from '@/services/webSocketRust'
+import p2pClient from '@/services/p2pClient'
 import { useChatStore } from '@/stores/chat.ts'
 import { useGlobalStore } from '@/stores/global'
 import { useGroupStore } from '@/stores/group'
@@ -451,7 +451,7 @@ const onRefresh = () => {
 
 onMounted(async () => {
   await contactStore.getContactList(true)
-  await rustWebSocketClient.setupBusinessMessageListeners()
+  await p2pClient.setupBusinessMessageListeners()
 })
 
 /**

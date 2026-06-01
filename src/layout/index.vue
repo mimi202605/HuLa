@@ -40,7 +40,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useCheckUpdate } from '@/hooks/useCheckUpdate'
 import { useLogin } from '@/hooks/useLogin'
 import { useMitt } from '@/hooks/useMitt.ts'
-import rustWebSocketClient from '@/services/webSocketRust'
+import p2pClient from '@/services/p2pClient'
 import { useContactStore } from '@/stores/contacts.ts'
 import { useGlobalStore } from '@/stores/global.ts'
 import { isMobile, isWindows } from '@/utils/PlatformConstants'
@@ -514,7 +514,7 @@ onMounted(async () => {
   const homeWindow = await WebviewWindow.getByLabel('home')
   if (homeWindow) {
     // 设置业务消息监听器
-    await rustWebSocketClient.setupBusinessMessageListeners()
+    await p2pClient.setupBusinessMessageListeners()
 
     // 监听窗口聚焦事件，聚焦时停止tray闪烁
     if (isWindows()) {

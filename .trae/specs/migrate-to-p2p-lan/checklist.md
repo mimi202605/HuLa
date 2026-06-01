@@ -1,0 +1,46 @@
+- [x] Rust P2P 模块基础框架已创建，libp2p 等依赖已添加到 Cargo.toml
+- [x] P2P 模块目录结构完整（mod.rs, node.rs, discovery.rs, messaging.rs, identity.rs, types.rs, commands.rs）
+- [x] lib.rs 中已注册 P2P 模块，原 websocket 模块引用已替换
+- [x] P2P 核心类型定义完整（P2pConfig, P2pEvent, P2pState 等）
+- [x] Ed25519 密钥对可正常生成并加密存储到本地
+- [x] PeerId 可从公钥正确派生
+- [x] Tauri 命令 p2p_get_identity / p2p_set_profile 可正常调用
+- [x] 前端 useLogin.ts 已适配本地身份认证流程
+- [x] mDNS 可在局域网内自动发现其他 HuLa 节点
+- [x] 节点上线/离线事件可正确检测并通知前端
+- [x] 节点信息（昵称、头像哈希）可在发现后自动交换
+- [x] libp2p Swarm 可正常构建并运行事件循环
+- [x] Noise 加密传输已集成，节点间连接已加密
+- [x] 连接状态变化可正确通知前端（Connecting/Connected/Disconnected）
+- [x] 连接断开后可自动重连（指数退避）
+- [x] Tauri 命令 p2p_init / p2p_disconnect 可正常调用
+- [x] Kademlia DHT 可正确寻址局域网内用户
+- [x] 可选引导节点配置可正常工作，支持跨子网发现
+- [x] 一对一消息可通过 P2P 连接直接传输
+- [x] 消息送达确认（ACK）机制正常工作
+- [ ] 离线消息可缓存到 SQLite，对方上线后自动发送（当前为内存缓存，非 SQLite）
+- [x] p2p_send_message 接口签名与原 ws_send_message 兼容
+- [x] 消息接收事件格式与原 ws-receive-message 兼容
+- [x] Gossipsub 可正确广播群聊消息到所有在线群成员
+- [x] 群成员可动态加入/退出 Topic 订阅
+- [x] WebRTC 信令（SDP/ICE）可通过 P2P 数据通道直接传输
+- [x] useWebRtc.ts 已改为使用 P2P 信令发送，不再依赖 WebSocket
+- [x] 多人通话信令可通过 Gossipsub 广播
+- [x] 用户上线/下线状态可通过 Gossipsub 广播
+- [x] 好友请求/审批可通过 P2P 直传
+- [x] 群成员变动等通知可通过 Gossipsub 广播
+- [x] 连接建立后可正确交换消息时间戳
+- [x] 缺失消息可根据时间戳差异自动拉取
+- [x] 首次添加好友时可交换历史消息摘要
+- [x] p2pClient.ts 提供与原 rustWebSocketClient 兼容的接口
+- [x] webSocketAdapter.ts 已切换为 P2P 客户端
+- [x] P2P 事件监听保持 useMitt.emit 事件名兼容
+- [x] stores/ws.ts 已适配 P2P 连接状态
+- [x] wsType.ts 已添加 P2P 专用消息类型和事件枚举
+- [x] 旧 websocket 模块已完全移除
+- [x] im_request_client.rs 中不再需要的 HTTP 通信逻辑已清理
+- [x] 前端残留的 WebSocket Worker 引用已清理
+- [x] Rust 单元测试通过：P2P 节点启动、mDNS 发现、消息收发
+- [ ] 双节点集成测试通过：互相发现、发送消息、接收消息
+- [ ] 群聊场景测试通过：3+ 节点消息广播正常
+- [ ] 离线消息测试通过：节点离线时发送的消息在上线后可收到
